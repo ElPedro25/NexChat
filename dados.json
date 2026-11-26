@@ -1,0 +1,40 @@
+{
+  "users": [
+    {
+      "username": "gabriel",
+      "passwordHash": "adafb449e23d0fef21afb8f6a348c40bfc0b12825802ecc1f2233f5ba1e9fd4a",
+      "avatar": null
+    },
+    {
+      "username": "fabricio",
+      "passwordHash": "adafb449e23d0fef21afb8f6a348c40bfc0b12825802ecc1f2233f5ba1e9fd4a",
+      "avatar": null
+    }
+  ],
+  "rooms": [
+    "geral",
+    "off-topic",
+    "jogos"
+  ],
+  "messages": [
+    {
+      "id": "mwxfjlyyekbj5evipv",
+      "room": "geral",
+      "senderName": "gabriel",
+      "senderAvatar": null,
+      "mensagem": "olá pessoas lindas",
+      "hora": "07:48",
+      "editado": true
+    },
+    {
+      "id": "mwxfjqd5djz5kmjaast",
+      "room": "geral",
+      "senderName": "gabriel",
+      "senderAvatar": null,
+      "mensagem": "vocês estão bem?",
+      "hora": "07:49",
+      "editado": false
+    }
+  ],
+  "privateMessages": []
+}

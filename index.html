@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NexChat - Tempo Real</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #2b2d31; }
+        ::-webkit-scrollbar-thumb { background: #1a1b1e; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #111214; }
+    </style>
+</head>
+
+<body class="bg-[#313338] text-[#dbdee1] font-sans h-screen flex overflow-hidden select-none">
+
+    <!-- Notificações (Toasts) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Modal Lightbox (Ampliar imagem ao clicar) -->
+    <div id="modal-imagem-zoom" onclick="fecharZoomImagem()" class="hidden fixed inset-0 bg-black/85 z-50 flex items-center justify-center p-4 cursor-zoom-out">
+        <img id="img-zoom-alvo" src="" class="max-w-full max-h-full rounded-lg shadow-2xl object-contain">
+    </div>
+
+    <!-- Tela de Login / Cadastro -->
+    <div id="tela-auth" class="fixed inset-0 bg-[#1e1f22] z-40 flex items-center justify-center p-4">
+        <div class="bg-[#313338] w-full max-w-md rounded-lg shadow-2xl border border-[#1f2023] p-6">
+            <div class="text-center mb-6">
+                <div class="w-12 h-12 bg-[#5865f2] rounded-2xl flex items-center justify-center text-white mx-auto mb-3 shadow">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                    </svg>
+                </div>
+                <h1 id="auth-titulo" class="text-2xl font-bold text-white">Bem-vindo de volta!</h1>
+                <p id="auth-subtitulo" class="text-sm text-[#949ba4] mt-1">Entre com sua conta para acessar o chat</p>
+            </div>
+
+            <form id="form-auth" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase text-[#b5bac1] mb-1.5">Usuário</label>
+                    <input type="text" id="auth-user" required maxlength="25" placeholder="Digite seu nome de usuário"
+                        class="w-full bg-[#1e1f22] text-white text-sm px-3 py-2.5 rounded border border-transparent focus:border-[#5865f2] focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-[#b5bac1] mb-1.5">Senha</label>
+                    <input type="password" id="auth-pass" required placeholder="••••••••"
+                        class="w-full bg-[#1e1f22] text-white text-sm px-3 py-2.5 rounded border border-transparent focus:border-[#5865f2] focus:outline-none">
+                </div>
+                <button type="submit" id="auth-btn"
+                    class="w-full bg-[#5865f2] hover:bg-[#4752c4] text-white font-medium py-2.5 rounded transition cursor-pointer">
+                    Entrar
+                </button>
+            </form>
+
+            <div class="mt-4 text-center text-xs text-[#949ba4]">
+                <span id="auth-troca-texto">Não tem uma conta?</span>
+                <button type="button" id="auth-troca-btn" onclick="alternarModoAuth()" class="text-[#00a8fc] hover:underline font-medium ml-1 cursor-pointer">
+                    Registre-se
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Criar Sala -->
+    <div id="modal-sala" class="hidden fixed inset-0 bg-black/70 z-30 flex items-center justify-center p-4">
+        <div class="bg-[#313338] w-full max-w-md rounded-lg shadow-xl border border-[#1f2023] p-5">
+            <h2 class="text-xl font-bold text-white mb-1">Criar Canal de Texto</h2>
+            <p class="text-xs text-[#949ba4] mb-4">O canal ficará salvo no servidor para todos os membros.</p>
+            <div class="flex items-center bg-[#1e1f22] rounded px-3 py-2 mb-4">
+                <span class="text-[#949ba4] mr-2">#</span>
+                <input type="text" id="input-nova-sala" maxlength="20" placeholder="ex: musica-e-arte" class="bg-transparent text-white text-sm w-full focus:outline-none">
+            </div>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="fecharModalSala()" class="px-4 py-2 text-sm text-white hover:underline cursor-pointer">Cancelar</button>
+                <button type="button" onclick="confirmarCriarSala()" class="px-4 py-2 text-sm bg-[#5865f2] hover:bg-[#4752c4] text-white font-medium rounded cursor-pointer">Criar Canal</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Barra Lateral Esquerda -->
+    <aside class="w-[68px] bg-[#1e1f22] flex flex-col items-center py-3 gap-2 shrink-0">
+        <div onclick="selecionarSala('geral')" title="Ir para #geral" class="w-12 h-12 bg-[#5865f2] rounded-2xl flex items-center justify-center text-white shadow-md cursor-pointer hover:rounded-xl transition-all">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            </svg>
+        </div>
+        <div class="w-8 h-[2px] bg-[#35363c] rounded-full my-1"></div>
+        <button onclick="abrirModalSala()" title="Criar nova sala" class="w-12 h-12 bg-[#313338] hover:bg-[#23a559] text-[#23a559] hover:text-white rounded-3xl hover:rounded-2xl flex items-center justify-center text-2xl font-light cursor-pointer transition-all">
+            +
+        </button>
+    </aside>
+
+    <!-- Coluna de Salas e DMs -->
+    <aside class="w-60 bg-[#2b2d31] flex flex-col justify-between shrink-0">
+        <div class="overflow-y-auto flex-1">
+            <header class="h-12 px-4 flex items-center justify-between border-b border-[#1f2023] shadow-sm font-bold text-white">
+                <span>NexChat Server</span>
+            </header>
+
+            <div class="p-2 space-y-0.5">
+                <div class="px-2 pt-3 pb-1 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[#949ba4]">
+                    <span>Canais de Texto</span>
+                    <button onclick="abrirModalSala()" title="Criar canal" class="hover:text-white text-base leading-none cursor-pointer">+</button>
+                </div>
+                <div id="lista-salas" class="space-y-0.5"></div>
+            </div>
+
+            <div id="secao-dms" class="hidden p-2 space-y-0.5 border-t border-[#35373c] mt-2">
+                <div class="px-2 pt-2 pb-1 text-xs font-bold uppercase tracking-wider text-[#949ba4]">
+                    Mensagens Diretas
+                </div>
+                <div id="lista-dms" class="space-y-0.5"></div>
+            </div>
+        </div>
+
+        <!-- Perfil do Usuário Logado + Logout -->
+        <div class="h-[54px] bg-[#232428] px-2 flex items-center justify-between shrink-0">
+            <input type="file" id="avatar-input" accept="image/*" class="hidden">
+            <div onclick="document.getElementById('avatar-input').click()" title="Clique para alterar foto de perfil" class="flex items-center gap-2 cursor-pointer hover:bg-[#35373c] p-1 rounded flex-1 min-w-0 transition">
+                <div class="relative shrink-0">
+                    <div id="avatar-usuario" class="w-8 h-8 rounded-full bg-[#5865f2] flex items-center justify-center text-white font-bold text-sm overflow-hidden">
+                        ?
+                    </div>
+                    <span id="indicador-conexao" class="absolute bottom-0 right-0 w-2.5 h-2.5 bg-[#23a559] border-2 border-[#232428] rounded-full"></span>
+                </div>
+                <div class="flex flex-col leading-tight overflow-hidden">
+                    <span id="nome-status" class="text-sm font-semibold text-white truncate">...</span>
+                    <span class="text-[11px] text-[#949ba4]">Alterar foto</span>
+                </div>
+            </div>
+            <button onclick="fazerLogout()" title="Sair da conta" class="p-1.5 text-[#949ba4] hover:text-[#f23f43] hover:bg-[#35373c] rounded transition cursor-pointer shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                </svg>
+            </button>
+        </div>
+    </aside>
+
+    <!-- Área Principal -->
+    <main class="flex-1 flex flex-col bg-[#313338] min-w-0">
+        <header class="h-12 px-4 flex items-center justify-between border-b border-[#1f2023] shadow-sm shrink-0">
+            <div class="flex items-center gap-2 min-w-0">
+                <span id="header-icone" class="text-[#80848e] text-2xl font-light">#</span>
+                <h1 id="header-titulo" class="font-bold text-white truncate">geral</h1>
+                <span id="header-descricao" class="hidden sm:inline text-[#949ba4] text-sm border-l border-[#3f4147] pl-3 ml-1 truncate">
+                    Envie textos ou imagens (clique no + ou cole com Ctrl+V)
+                </span>
+            </div>
+        </header>
+
+        <ul id="mensagens" class="flex-1 overflow-y-auto p-4 space-y-3 select-text"></ul>
+
+        <!-- Formulário de Envio + Pré-visualização de Imagem -->
+        <form id="form-chat" class="px-4 pb-5 pt-2 shrink-0" novalidate>
+            <!-- Prévia da imagem anexada antes de enviar -->
+            <div id="preview-anexo-container" class="hidden bg-[#2b2d31] rounded-t-lg p-3 border-b border-[#3f4147] flex items-start gap-3">
+                <div class="relative bg-[#1e1f22] p-2 rounded-lg border border-[#3f4147]">
+                    <img id="preview-anexo-img" src="" class="max-h-36 rounded object-contain">
+                    <button type="button" onclick="removerImagemAnexada()" title="Remover imagem"
+                        class="absolute -top-2 -right-2 w-6 h-6 bg-[#f23f43] hover:bg-red-600 text-white rounded-full flex items-center justify-center text-xs font-bold shadow cursor-pointer">
+                        ✕
+                    </button>
+                </div>
+                <span class="text-xs text-[#949ba4] mt-1">Imagem pronta para envio. Adicione uma legenda opcional abaixo.</span>
+            </div>
+
+            <div id="barra-input-chat" class="bg-[#383a40] rounded-lg flex items-center px-3 py-2 gap-2.5">
+                <!-- Input oculto para selecionar imagem -->
+                <input type="file" id="chat-image-input" accept="image/*" class="hidden">
+                
+                <!-- Botão '+' estilo Discord para anexar imagem -->
+                <button type="button" onclick="document.getElementById('chat-image-input').click()" title="Enviar imagem"
+                    class="w-7 h-7 rounded-full bg-[#b5bac1] hover:bg-white text-[#313338] flex items-center justify-center font-bold text-lg shrink-0 transition cursor-pointer">
+                    +
+                </button>
+
+                <input 
+                    type="text" 
+                    id="mensagem" 
+                    maxlength="500"
+                    placeholder="Conversar em #geral ou colar imagem (Ctrl+V)" 
+                    autocomplete="off"
+                    class="flex-1 bg-transparent text-[#dbdee1] placeholder-[#949ba4] text-sm focus:outline-none"
+                >
+                <span id="contador-caracteres" class="hidden sm:inline text-[11px] text-[#949ba4]">0/500</span>
+                <button 
+                    type="submit"
+                    class="bg-[#5865f2] hover:bg-[#4752c4] text-white text-sm font-medium px-4 py-1.5 rounded transition cursor-pointer shrink-0">
+                    Enviar
+                </button>
+            </div>
+        </form>
+    </main>
+
+    <!-- Membros Online -->
+    <aside class="hidden lg:flex w-60 bg-[#2b2d31] flex-col border-l border-[#1f2023] shrink-0">
+        <header class="h-12 px-4 flex items-center border-b border-[#1f2023] text-xs font-bold uppercase tracking-wider text-[#949ba4]">
+            Online — <span id="contador-online" class="ml-1">0</span>
+        </header>
+        <div id="lista-usuarios-online" class="p-2 space-y-1 overflow-y-auto flex-1"></div>
+    </aside>
+
+    <script src="/socket.io/socket.io.js"></script>
+
+    <script>
+        const socket = io();
+        const mensagensEl = document.getElementById('mensagens');
+        const mensagemInput = document.getElementById('mensagem');
+        const contadorCaracteres = document.getElementById('contador-caracteres');
+
+        let modoCadastro = false;
+        let usuarioAtual = null;
+        let contextoAtual = { tipo: 'room', id: 'geral' };
+        let imagemAnexadaBase64 = null;
+        
+        const historicoLocal = { 'room:geral': [] };
+        const dmsAbertas = new Map();
+
+        // --- NOTIFICAÇÕES E ZOOM ---
+        function mostrarToast(texto, tipo = 'erro') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const cor = tipo === 'erro' ? 'bg-[#f23f43]' : tipo === 'sucesso' ? 'bg-[#23a559]' : 'bg-[#5865f2]';
+            toast.className = `${cor} text-white text-sm font-medium px-4 py-2.5 rounded shadow-lg pointer-events-auto transition-opacity duration-300`;
+            toast.textContent = texto;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        function abrirZoomImagem(src) {
+            document.getElementById('img-zoom-alvo').src = src;
+            document.getElementById('modal-imagem-zoom').classList.remove('hidden');
+        }
+
+        function fecharZoomImagem() {
+            document.getElementById('modal-imagem-zoom').classList.add('hidden');
+        }
+
+        socket.on('chat error', (msg) => mostrarToast(msg, 'erro'));
+        socket.on('auth error', () => fazerLogout());
+
+        // --- PROCESSAMENTO E COMPRESSÃO DE IMAGEM DO CHAT ---
+        // --- PROCESSAMENTO E COMPRESSÃO DE IMAGEM DO CHAT ---
+        function processarArquivoImagem(file) {
+            if (!file || !file.type.startsWith('image/')) {
+                return mostrarToast('Selecione um arquivo de imagem válido.', 'erro');
+            }
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    // Redimensiona mantendo proporção (largura/altura máxima de 400px)
+                    const maxDim = 400;
+                    let width = img.width;
+                    let height = img.height;
+
+                    if (width > maxDim || height > maxDim) {
+                        if (width > height) {
+                            height = Math.round((height * maxDim) / width);
+                            width = maxDim;
+                        } else {
+                            width = Math.round((width * maxDim) / height);
+                            height = maxDim;
+                        }
+                    }
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+
+                    imagemAnexadaBase64 = canvas.toDataURL('image/jpeg', 0.75);
+                    
+                    document.getElementById('preview-anexo-img').src = imagemAnexadaBase64;
+                    document.getElementById('preview-anexo-container').classList.remove('hidden');
+                    document.getElementById('barra-input-chat').classList.replace('rounded-lg', 'rounded-b-lg');
+                    mensagemInput.focus();
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+        
+        function removerImagemAnexada() {
+            imagemAnexadaBase64 = null;
+            document.getElementById('chat-image-input').value = '';
+            document.getElementById('preview-anexo-container').classList.add('hidden');
+            document.getElementById('barra-input-chat').classList.replace('rounded-b-lg', 'rounded-lg');
+        }
+
+        // Evento ao clicar no '+' e escolher arquivo
+        document.getElementById('chat-image-input').addEventListener('change', (e) => {
+            if (e.target.files[0]) {
+                processarArquivoImagem(e.target.files[0]);
+            }
+        });
+
+        // Evento ao colar imagem (Ctrl + V) dentro do campo de texto
+        mensagemInput.addEventListener('paste', (e) => {
+            const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+            for (const item of items) {
+                if (item.type.indexOf('image') !== -1) {
+                    e.preventDefault();
+                    const blob = item.getAsFile();
+                    processarArquivoImagem(blob);
+                    break;
+                }
+            }
+        });
+
+        // --- AUTENTICAÇÃO ---
+        function alternarModoAuth() {
+            modoCadastro = !modoCadastro;
+            document.getElementById('auth-titulo').textContent = modoCadastro ? 'Criar uma conta' : 'Bem-vindo de volta!';
+            document.getElementById('auth-subtitulo').textContent = modoCadastro ? 'Escolha um usuário e senha para começar' : 'Entre com sua conta para acessar o chat';
+            document.getElementById('auth-btn').textContent = modoCadastro ? 'Cadastrar e Entrar' : 'Entrar';
+            document.getElementById('auth-troca-texto').textContent = modoCadastro ? 'Já tem uma conta?' : 'Não tem uma conta?';
+            document.getElementById('auth-troca-btn').textContent = modoCadastro ? 'Fazer Login' : 'Registre-se';
+        }
+
+        document.getElementById('form-auth').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('auth-user').value.trim();
+            const password = document.getElementById('auth-pass').value.trim();
+
+            const rota = modoCadastro ? '/api/register' : '/api/login';
+            try {
+                const res = await fetch(rota, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                const data = await res.json();
+
+                if (!res.ok) {
+                    return mostrarToast(data.error || 'Erro na autenticação.', 'erro');
+                }
+
+                localStorage.setItem('nexchat_user', JSON.stringify(data));
+                iniciarSessao(data);
+            } catch (err) {
+                mostrarToast('Erro de conexão com o servidor.', 'erro');
+            }
+        });
+
+        function iniciarSessao(user) {
+            usuarioAtual = user;
+            document.getElementById('tela-auth').classList.add('hidden');
+            document.getElementById('nome-status').textContent = user.username;
+            atualizarAvatarRodape(user.avatar, user.username);
+            socket.emit('authenticate', { username: user.username });
+        }
+
+        function fazerLogout() {
+            localStorage.removeItem('nexchat_user');
+            location.reload();
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const salvo = localStorage.getItem('nexchat_user');
+            if (salvo) iniciarSessao(JSON.parse(salvo));
+        });
+
+        // --- AVATAR DE PERFIL ---
+        function atualizarAvatarRodape(avatar, nome) {
+            const el = document.getElementById('avatar-usuario');
+            if (avatar) {
+                el.innerHTML = `<img src="${avatar}" class="w-full h-full object-cover">`;
+            } else {
+                el.textContent = nome[0].toUpperCase();
+                el.style.backgroundColor = gerarCorAvatar(nome);
+            }
+        }
+
+        document.getElementById('avatar-input').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file || !file.type.startsWith('image/')) return;
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 128;
+                    canvas.height = 128;
+                    canvas.getContext('2d').drawImage(img, 0, 0, 128, 128);
+                    const base64 = canvas.toDataURL('image/jpeg', 0.8);
+
+                    usuarioAtual.avatar = base64;
+                    localStorage.setItem('nexchat_user', JSON.stringify(usuarioAtual));
+                    atualizarAvatarRodape(base64, usuarioAtual.username);
+                    socket.emit('update avatar', base64);
+                    mostrarToast('Foto de perfil salva!', 'sucesso');
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        function gerarCorAvatar(nome) {
+            const cores = ['#5865f2', '#23a559', '#f0b232', '#f23f43', '#eb459e', '#00a8fc'];
+            let soma = 0;
+            for (let i = 0; i < nome.length; i++) soma += nome.charCodeAt(i);
+            return cores[soma % cores.length];
+        }
+
+        function obterHoraAtual() {
+            return new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        // --- HISTÓRICO E SALAS ---
+        socket.on('load history', ({ room, messages, dms }) => {
+            historicoLocal[`room:${room}`] = messages.map((m) => ({ tipo: 'chat', ...m }));
+
+            dms.forEach((dm) => {
+                const outro = dm.senderName.toLowerCase() === usuarioAtual.username.toLowerCase()
+                    ? dm.recipientName
+                    : dm.senderName;
+                const chave = `dm:${outro.toLowerCase()}`;
+                if (!historicoLocal[chave]) historicoLocal[chave] = [];
+                historicoLocal[chave].push({ tipo: 'chat', ...dm });
+                
+                if (!dmsAbertas.has(outro.toLowerCase())) {
+                    dmsAbertas.set(outro.toLowerCase(), { username: outro, naoLidas: 0 });
+                }
+            });
+
+            renderizarListaDMs();
+            renderizarHistoricoAtual();
+        });
+
+        socket.on('room history', ({ room, messages }) => {
+            historicoLocal[`room:${room}`] = messages.map((m) => ({ tipo: 'chat', ...m }));
+            if (contextoAtual.tipo === 'room' && contextoAtual.id === room) {
+                renderizarHistoricoAtual();
+            }
+        });
+
+        function abrirModalSala() {
+            document.getElementById('modal-sala').classList.remove('hidden');
+            document.getElementById('input-nova-sala').focus();
+        }
+        function fecharModalSala() {
+            document.getElementById('modal-sala').classList.add('hidden');
+            document.getElementById('input-nova-sala').value = '';
+        }
+        function confirmarCriarSala() {
+            const nome = document.getElementById('input-nova-sala').value.trim();
+            if (nome) {
+                socket.emit('create room', nome);
+                fecharModalSala();
+            }
+        }
+
+        socket.on('update rooms', (salas) => {
+            const lista = document.getElementById('lista-salas');
+            lista.innerHTML = '';
+            salas.forEach((sala) => {
+                const ativo = contextoAtual.tipo === 'room' && contextoAtual.id === sala;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `w-full flex items-center gap-2 px-2 py-1.5 rounded text-left transition cursor-pointer ${
+                    ativo ? 'bg-[#404249] text-white font-medium' : 'text-[#949ba4] hover:bg-[#35373c] hover:text-[#dbdee1]'
+                }`;
+                btn.innerHTML = `<span class="text-[#80848e] text-xl leading-none">#</span><span class="truncate">${sala}</span>`;
+                btn.onclick = () => selecionarSala(sala);
+                lista.appendChild(btn);
+            });
+        });
+
+        function selecionarSala(sala) {
+            contextoAtual = { tipo: 'room', id: sala };
+            document.getElementById('header-icone').textContent = '#';
+            document.getElementById('header-titulo').textContent = sala;
+            document.getElementById('header-descricao').textContent = 'Envie textos ou imagens (clique no + ou cole com Ctrl+V)';
+            mensagemInput.placeholder = `Conversar em #${sala} ou colar imagem (Ctrl+V)`;
+            socket.emit('join room', sala);
+            renderizarListaDMs();
+        }
+
+        function abrirDM(username) {
+            if (username.toLowerCase() === usuarioAtual.username.toLowerCase()) {
+                return mostrarToast('Você não pode enviar DM para si mesmo.', 'info');
+            }
+            const key = username.toLowerCase();
+            if (!dmsAbertas.has(key)) {
+                dmsAbertas.set(key, { username, naoLidas: 0 });
+            } else {
+                dmsAbertas.get(key).naoLidas = 0;
+            }
+
+            contextoAtual = { tipo: 'dm', id: key, displayName: username };
+            if (!historicoLocal[`dm:${key}`]) historicoLocal[`dm:${key}`] = [];
+
+            document.getElementById('header-icone').textContent = '@';
+            document.getElementById('header-titulo').textContent = username;
+            document.getElementById('header-descricao').textContent = 'Conversa privada salva';
+            mensagemInput.placeholder = `Mensagem privada para @${username}`;
+
+            renderizarListaDMs();
+            renderizarHistoricoAtual();
+        }
+
+        function renderizarListaDMs() {
+            const secao = document.getElementById('secao-dms');
+            const lista = document.getElementById('lista-dms');
+            if (dmsAbertas.size === 0) return secao.classList.add('hidden');
+            
+            secao.classList.remove('hidden');
+            lista.innerHTML = '';
+
+            dmsAbertas.forEach((dm, key) => {
+                const ativo = contextoAtual.tipo === 'dm' && contextoAtual.id === key;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `w-full flex items-center justify-between px-2 py-1.5 rounded text-left transition cursor-pointer ${
+                    ativo ? 'bg-[#404249] text-white font-medium' : 'text-[#949ba4] hover:bg-[#35373c] hover:text-[#dbdee1]'
+                }`;
+                const badge = dm.naoLidas > 0 ? `<span class="bg-[#f23f43] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">${dm.naoLidas}</span>` : '';
+                btn.innerHTML = `<div class="flex items-center gap-2 min-w-0"><span class="text-[#80848e] font-bold">@</span><span class="truncate text-sm">${dm.username}</span></div>${badge}`;
+                btn.onclick = () => abrirDM(dm.username);
+                lista.appendChild(btn);
+            });
+        }
+
+        socket.on('update users', (usuarios) => {
+            const container = document.getElementById('lista-usuarios-online');
+            document.getElementById('contador-online').textContent = usuarios.length;
+            container.innerHTML = '';
+
+            usuarios.forEach((u) => {
+                const isMe = usuarioAtual && u.nome.toLowerCase() === usuarioAtual.username.toLowerCase();
+                const item = document.createElement('div');
+                item.className = 'flex items-center gap-2.5 p-1.5 rounded hover:bg-[#35373c] cursor-pointer transition';
+                item.onclick = () => abrirDM(u.nome);
+
+                const avatarHtml = u.avatar
+                    ? `<img src="${u.avatar}" class="w-full h-full object-cover">`
+                    : `<span style="background-color:${gerarCorAvatar(u.nome)}" class="w-full h-full flex items-center justify-center text-white font-bold text-xs">${u.nome[0].toUpperCase()}</span>`;
+
+                item.innerHTML = `
+                    <div class="relative w-8 h-8 rounded-full overflow-hidden shrink-0">
+                        ${avatarHtml}
+                        <span class="absolute bottom-0 right-0 w-2.5 h-2.5 bg-[#23a559] border-2 border-[#2b2d31] rounded-full"></span>
+                    </div>
+                    <div class="flex flex-col min-w-0">
+                        <span class="text-sm font-medium text-[#dbdee1] truncate">${u.nome} ${isMe ? '(você)' : ''}</span>
+                        <span class="text-[11px] text-[#949ba4] truncate">#${u.currentRoom}</span>
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+        });
+
+        // --- ENVIO DE MENSAGEM E IMAGEM ---
+        mensagemInput.addEventListener('input', () => {
+            contadorCaracteres.textContent = `${mensagemInput.value.length}/500`;
+        });
+
+        document.getElementById('form-chat').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const mensagem = mensagemInput.value.trim();
+            
+            // Permite enviar se houver texto OU imagem anexada
+            if (!mensagem && !imagemAnexadaBase64) return;
+
+            const id = Date.now().toString(36) + Math.random().toString(36).substring(2);
+            const hora = obterHoraAtual();
+
+            if (contextoAtual.tipo === 'room') {
+                socket.emit('chat message', {
+                    id,
+                    mensagem,
+                    imagem: imagemAnexadaBase64,
+                    hora
+                });
+            } else {
+                socket.emit('private message', {
+                    recipientName: contextoAtual.displayName,
+                    id,
+                    mensagem,
+                    imagem: imagemAnexadaBase64,
+                    hora
+                });
+            }
+
+            mensagemInput.value = '';
+            contadorCaracteres.textContent = '0/500';
+            removerImagemAnexada();
+        });
+
+        // --- RECEBIMENTO ---
+        socket.on('system message', ({ room, texto }) => {
+            const chave = `room:${room}`;
+            if (!historicoLocal[chave]) historicoLocal[chave] = [];
+            const item = { tipo: 'sistema', texto, hora: obterHoraAtual() };
+            historicoLocal[chave].push(item);
+            if (contextoAtual.tipo === 'room' && contextoAtual.id === room) {
+                anexarElementoMensagem(item);
+            }
+        });
+
+        socket.on('chat message', (dados) => {
+            const chave = `room:${dados.room}`;
+            if (!historicoLocal[chave]) historicoLocal[chave] = [];
+            const item = { tipo: 'chat', ...dados };
+            historicoLocal[chave].push(item);
+            if (contextoAtual.tipo === 'room' && contextoAtual.id === dados.room) {
+                anexarElementoMensagem(item);
+            }
+        });
+
+        socket.on('private message', (dados) => {
+            const outro = dados.senderName.toLowerCase() === usuarioAtual.username.toLowerCase()
+                ? dados.recipientName
+                : dados.senderName;
+            const key = outro.toLowerCase();
+
+            if (!dmsAbertas.has(key)) dmsAbertas.set(key, { username: outro, naoLidas: 0 });
+            if (!historicoLocal[`dm:${key}`]) historicoLocal[`dm:${key}`] = [];
+
+            const item = { tipo: 'chat', ...dados };
+            historicoLocal[`dm:${key}`].push(item);
+
+            if (contextoAtual.tipo === 'dm' && contextoAtual.id === key) {
+                anexarElementoMensagem(item);
+            } else if (dados.senderName.toLowerCase() !== usuarioAtual.username.toLowerCase()) {
+                dmsAbertas.get(key).naoLidas += 1;
+                mostrarToast(`Nova DM de ${dados.senderName}`, 'info');
+            }
+            renderizarListaDMs();
+        });
+
+        // --- RENDERIZAÇÃO ---
+        function renderizarHistoricoAtual() {
+            mensagensEl.innerHTML = '';
+            const chave = `${contextoAtual.tipo}:${contextoAtual.id}`;
+            const lista = historicoLocal[chave] || [];
+
+            const titulo = contextoAtual.tipo === 'room' ? `#${contextoAtual.id}` : `@${contextoAtual.displayName}`;
+            const banner = document.createElement('li');
+            banner.className = 'flex flex-col gap-1 pb-4 border-b border-[#3f4147]';
+            banner.innerHTML = `
+                <div class="w-14 h-14 rounded-full bg-[#41434a] flex items-center justify-center text-white text-3xl font-bold mb-2">
+                    ${contextoAtual.tipo === 'room' ? '#' : '@'}
+                </div>
+                <h2 class="text-2xl font-bold text-white">Início de ${titulo}</h2>
+                <p class="text-[#949ba4] text-sm">As mensagens e imagens enviadas aqui ficam salvas automaticamente.</p>
+            `;
+            mensagensEl.appendChild(banner);
+            lista.forEach((m) => anexarElementoMensagem(m));
+        }
+
+        function anexarElementoMensagem(dados) {
+            if (dados.tipo === 'sistema') {
+                const li = document.createElement('li');
+                li.className = 'flex items-center justify-center gap-2 py-1 text-xs text-[#949ba4]';
+                li.innerHTML = `<span class="text-[#23a559]">→</span> <span>${dados.texto}</span> <span class="text-[10px] opacity-70">(${dados.hora})</span>`;
+                mensagensEl.appendChild(li);
+                mensagensEl.scrollTop = mensagensEl.scrollHeight;
+                return;
+            }
+
+            const item = document.createElement('li');
+            item.id = `msg-${dados.id}`;
+            item.className = 'flex items-start justify-between gap-4 hover:bg-[#2e3035] -mx-4 px-4 py-2 rounded transition';
+
+            const esquerda = document.createElement('div');
+            esquerda.className = 'flex items-start gap-4 flex-1 min-w-0';
+
+            const avatar = document.createElement('div');
+            avatar.className = 'w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-base shrink-0 mt-0.5 overflow-hidden';
+            if (dados.senderAvatar) {
+                avatar.innerHTML = `<img src="${dados.senderAvatar}" class="w-full h-full object-cover">`;
+            } else {
+                avatar.style.backgroundColor = gerarCorAvatar(dados.senderName);
+                avatar.textContent = dados.senderName[0].toUpperCase();
+            }
+
+            const conteudo = document.createElement('div');
+            conteudo.className = 'flex-1 flex flex-col min-w-0';
+
+            const cabecalho = document.createElement('div');
+            cabecalho.className = 'flex items-baseline gap-2';
+
+            const autor = document.createElement('span');
+            autor.className = 'font-medium text-white';
+            autor.textContent = dados.senderName;
+
+            const horario = document.createElement('span');
+            horario.className = 'text-xs text-[#949ba4]';
+            horario.textContent = `Hoje às ${dados.hora}`;
+
+            cabecalho.appendChild(autor);
+            cabecalho.appendChild(horario);
+            conteudo.appendChild(cabecalho);
+
+            // Renderiza o texto (se houver)
+            if (dados.mensagem) {
+                const texto = document.createElement('p');
+                texto.id = `texto-${dados.id}`;
+                texto.dataset.raw = dados.mensagem;
+                texto.className = 'text-[#dbdee1] text-[15px] leading-snug break-words';
+                texto.textContent = dados.mensagem;
+                if (dados.editado) anexarTagEditado(texto);
+                conteudo.appendChild(texto);
+            }
+
+            // Renderiza a imagem (se houver)
+            if (dados.imagem) {
+                const imgContainer = document.createElement('div');
+                imgContainer.className = 'mt-2';
+                const img = document.createElement('img');
+                img.src = dados.imagem;
+                img.alt = 'Imagem enviada no chat';
+                img.className = 'max-w-xs sm:max-w-md max-h-80 rounded-lg border border-[#1f2023] cursor-zoom-in hover:opacity-95 transition object-contain bg-[#1e1f22]';
+                img.onclick = () => abrirZoomImagem(dados.imagem);
+                imgContainer.appendChild(img);
+                conteudo.appendChild(imgContainer);
+            }
+
+            esquerda.appendChild(avatar);
+            esquerda.appendChild(conteudo);
+            item.appendChild(esquerda);
+
+            // Botões de ação (Editar apenas se houver texto; Excluir sempre disponível para o autor)
+            if (usuarioAtual && dados.senderName.toLowerCase() === usuarioAtual.username.toLowerCase()) {
+                const acoes = document.createElement('div');
+                acoes.className = 'flex items-center gap-1 shrink-0 opacity-60 hover:opacity-100 transition';
+
+                if (dados.mensagem) {
+                    const btnEditar = document.createElement('button');
+                    btnEditar.type = 'button';
+                    btnEditar.title = 'Editar texto';
+                    btnEditar.className = 'p-1.5 rounded bg-[#2b2d31] text-[#b5bac1] hover:text-white hover:bg-[#5865f2] transition cursor-pointer';
+                    btnEditar.innerHTML = `<svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>`;
+                    btnEditar.onclick = () => iniciarEdicao(dados.id);
+                    acoes.appendChild(btnEditar);
+                }
+
+                const btnExcluir = document.createElement('button');
+                btnExcluir.type = 'button';
+                btnExcluir.title = 'Excluir mensagem';
+                btnExcluir.className = 'p-1.5 rounded bg-[#2b2d31] text-[#f23f43] hover:text-white hover:bg-[#f23f43] transition cursor-pointer';
+                btnExcluir.innerHTML = `<svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>`;
+                btnExcluir.onclick = () => {
+                    socket.emit('delete message', { id: dados.id, isPrivate: contextoAtual.tipo === 'dm' });
+                };
+
+                acoes.appendChild(btnExcluir);
+                item.appendChild(acoes);
+            }
+
+            mensagensEl.appendChild(item);
+            mensagensEl.scrollTop = mensagensEl.scrollHeight;
+        }
+
+        function iniciarEdicao(id) {
+            const textoEl = document.getElementById(`texto-${id}`);
+            if (!textoEl || textoEl.dataset.editando === 'true') return;
+
+            const textoOriginal = textoEl.dataset.raw;
+            textoEl.dataset.editando = 'true';
+
+            const containerEdit = document.createElement('div');
+            containerEdit.className = 'mt-1 flex flex-col gap-1.5';
+
+            const inputEdit = document.createElement('input');
+            inputEdit.type = 'text';
+            inputEdit.maxLength = 500;
+            inputEdit.value = textoOriginal;
+            inputEdit.className = 'w-full bg-[#383a40] text-[#dbdee1] text-[15px] px-3 py-1.5 rounded border border-[#5865f2] focus:outline-none';
+
+            const barraBotoes = document.createElement('div');
+            barraBotoes.className = 'flex items-center gap-2 text-xs';
+
+            const btnSalvar = document.createElement('button');
+            btnSalvar.type = 'button';
+            btnSalvar.textContent = 'Salvar';
+            btnSalvar.className = 'bg-[#5865f2] hover:bg-[#4752c4] text-white px-2.5 py-1 rounded cursor-pointer';
+
+            const btnCancelar = document.createElement('button');
+            btnCancelar.type = 'button';
+            btnCancelar.textContent = 'Cancelar';
+            btnCancelar.className = 'text-[#949ba4] hover:underline px-2 py-1 cursor-pointer';
+
+            function salvar() {
+                const novoTexto = inputEdit.value.trim();
+                if (novoTexto && novoTexto !== textoOriginal) {
+                    socket.emit('edit message', { id, novoTexto, isPrivate: contextoAtual.tipo === 'dm' });
+                } else {
+                    cancelar();
+                }
+            }
+
+            function cancelar() {
+                textoEl.dataset.editando = 'false';
+                textoEl.textContent = textoOriginal;
+                if (textoEl.dataset.editado === 'true') anexarTagEditado(textoEl);
+            }
+
+            btnSalvar.onclick = salvar;
+            btnCancelar.onclick = cancelar;
+            inputEdit.onkeydown = (e) => {
+                if (e.key === 'Enter') salvar();
+                if (e.key === 'Escape') cancelar();
+            };
+
+            barraBotoes.appendChild(btnSalvar);
+            barraBotoes.appendChild(btnCancelar);
+            containerEdit.appendChild(inputEdit);
+            containerEdit.appendChild(barraBotoes);
+
+            textoEl.innerHTML = '';
+            textoEl.appendChild(containerEdit);
+            inputEdit.focus();
+        }
+
+        function anexarTagEditado(elemento) {
+            const tag = document.createElement('span');
+            tag.className = 'text-[10px] text-[#949ba4] ml-1.5 select-none';
+            tag.textContent = '(editado)';
+            elemento.appendChild(tag);
+        }
+
+        socket.on('edit message', ({ id, novoTexto }) => {
+            Object.values(historicoLocal).forEach((lista) => {
+                const msg = lista.find((m) => m.id === id);
+                if (msg) {
+                    msg.mensagem = novoTexto;
+                    msg.editado = true;
+                }
+            });
+
+            const textoEl = document.getElementById(`texto-${id}`);
+            if (textoEl) {
+                textoEl.dataset.editando = 'false';
+                textoEl.dataset.editado = 'true';
+                textoEl.dataset.raw = novoTexto;
+                textoEl.textContent = novoTexto;
+                anexarTagEditado(textoEl);
+            }
+        });
+
+        socket.on('delete message', ({ id }) => {
+            Object.keys(historicoLocal).forEach((chave) => {
+                historicoLocal[chave] = historicoLocal[chave].filter((m) => m.id !== id);
+            });
+            const item = document.getElementById(`msg-${id}`);
+            if (item) item.remove();
+        });
+    </script>
+</body>
+
+</html>
